@@ -126,8 +126,7 @@ set search_path = public as $$
         'capacity',    h.capacity,
         'highlights',  to_jsonb(h.highlights),
         'images',      to_jsonb(h.images),
-        'price_pp',    round((effective_total(h) - host_share(h)) / nullif((select n from g), 0), 2),
-        'votes',       (select count(*) from votes v where v.house_id = h.id)
+        'price_pp',    round((effective_total(h) - host_share(h)) / nullif((select n from g), 0), 2)
       ) order by h.created_at)
       from houses h), '[]'::jsonb)
   )

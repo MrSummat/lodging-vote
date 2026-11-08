@@ -159,12 +159,6 @@
   }
   .gal-btn.prev { left: 8px; }
   .gal-btn.next { right: 8px; }
-  .badge {
-    position: absolute; top: 10px; left: 10px;
-    background: var(--accent); color: #fff;
-    font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
-    padding: 4px 10px; border-radius: 999px;
-  }
   .photo-count {
     position: absolute; bottom: 10px; right: 10px;
     background: rgba(0, 0, 0, .55); color: #fff; font-size: 11px; font-weight: 600;
@@ -359,8 +353,6 @@ const guest = {
     document.title = strikeText(s.title);
     const me = s.guests.find(g => g.id === guest.id);
     const votedCount = s.guests.filter(g => g.voted).length;
-    const totalVotes = s.houses.reduce((a, h) => a + h.votes, 0);
-    const maxVotes = Math.max(0, ...s.houses.map(h => h.votes));
 
     let status = '';
     if (!s.voting_open) status = 'Voting is closed.';
@@ -397,7 +389,7 @@ const guest = {
                 ${s.guests.map(g => `<option value="${g.id}" ${g.id === guest.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}
               </select>
             </label>
-            <p class="muted" style="flex:2 1 260px;margin:18px 0 0">${esc(status)} Votes are anonymous: everyone sees the totals, not who voted for what.</p>
+            <p class="muted" style="flex:2 1 260px;margin:18px 0 0">${esc(status)} Votes are anonymous and results stay hidden, so nobody is swayed.</p>
           </div>
         </section>
 
@@ -410,14 +402,11 @@ const guest = {
         ${s.houses_note ? `<section class="panel info"><p>${esc(s.houses_note)}</p></section>` : ''}
 
         ${s.houses.length ? `<section class="grid">${s.houses.map(h => {
-          const pct = totalVotes ? Math.round(h.votes / totalVotes * 100) : 0;
           const mine = guest.myVote === h.id;
-          const leading = maxVotes > 0 && h.votes === maxVotes;
           return `
             <article class="card ${mine ? 'mine' : ''}">
               <div class="gallery-wrap">
                 ${galleryHtml(h.images, h.name)}
-                ${leading ? `<span class="badge">${s.houses.filter(x => x.votes === maxVotes).length > 1 ? 'Tied lead' : 'Group favourite'}</span>` : ''}
               </div>
               <div class="card-body">
                 <div>
@@ -430,10 +419,6 @@ const guest = {
                   <div class="price">
                     <div><small>Your share</small><span class="muted">${esc(s.price_note)}</span></div>
                     <span class="amount">${money(h.price_pp)}</span>
-                  </div>
-                  <div>
-                    <div class="row spread muted" style="margin-bottom:4px"><span>Votes</span><span>${h.votes} (${pct}%)</span></div>
-                    <div class="progress"><div style="width:${pct}%"></div></div>
                   </div>
                   <button class="btn block ${mine ? 'good' : 'accent'}" data-vote="${h.id}" ${s.voting_open ? '' : 'disabled'}>
                     ${mine ? '✓ Your vote (tap to remove)' : 'Vote for this house'}
