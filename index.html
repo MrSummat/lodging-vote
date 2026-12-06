@@ -53,7 +53,7 @@
   .hero {
     background: linear-gradient(120deg, #9a3015, #c84421 45%, #3c4724);
     color: #fff;
-    padding: 48px 16px 40px;
+    padding: 32px 16px 28px;
     text-align: center;
   }
   .hero h1 { font-size: clamp(28px, 6vw, 44px); }
@@ -204,6 +204,57 @@
   table.results td.num, table.results th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .center { text-align: center; }
   .req { color: var(--accent); }
+  button.sort { font: inherit; font-weight: 700; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; white-space: nowrap; }
+  button.sort:hover, button.sort.on { color: var(--accent); }
+  /* Tabs */
+  .tabs {
+    position: sticky; top: 0; z-index: 5;
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .tabs-inner { max-width: 1100px; margin: 0 auto; display: flex; gap: 4px; padding: 8px 12px; overflow-x: auto; scrollbar-width: none; }
+  .tabs-inner::-webkit-scrollbar { display: none; }
+  .tabs a {
+    flex: 1 0 auto; text-align: center; text-decoration: none; white-space: nowrap;
+    color: var(--muted); font-weight: 700; font-size: 14px; padding: 8px 12px; border-radius: 10px;
+  }
+  .tabs a:hover { color: var(--text); background: var(--surface-2); }
+  .tabs a[aria-selected="true"] { background: var(--accent); color: #fff; }
+  .who-bar { gap: 8px 12px; margin-bottom: 20px; }
+  .who-bar select { width: auto; flex: 0 1 240px; }
+  /* Car plan */
+  .day-h { font-size: 22px; }
+  .trip-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); margin-top: 10px; }
+  .trip {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+    padding: 14px 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px;
+  }
+  .trip.mine { outline: 3px solid var(--accent); outline-offset: -1px; }
+  .trip-head { display: flex; gap: 12px; align-items: center; }
+  .trip-icon { font-size: 28px; line-height: 1; }
+  .trip-when { font-size: 13px; font-weight: 700; color: var(--accent); }
+  .trip p { margin: 0; }
+  .chip.me { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .chip.maybe { background: transparent; border-style: dashed; color: var(--muted); }
+  .chip .t { font-weight: 500; opacity: .7; }
+  .mytrip { border-left: 4px solid var(--accent); }
+  .leg { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 12px 0 0; margin-top: 12px; border-top: 1px solid var(--line); }
+  .leg > b { flex: 0 0 150px; }
+  .leg > div { flex: 1 1 260px; }
+  details.panel > summary { cursor: pointer; font-weight: 700; }
+  details.panel[open] > summary { margin-bottom: 12px; }
+  .badge { align-self: flex-start; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+  @media (min-width: 760px) {
+    .card.booked { flex-direction: row; }
+    .card.booked > .gallery-wrap { flex: 1 1 55%; }
+    .card.booked > .card-body { flex: 1 1 45%; }
+  }
+  table.people td, table.people th { vertical-align: top; }
+  table.people .nw { white-space: nowrap; }
+  table.people .nw .muted { white-space: normal; }
+  table.people .notes { min-width: 160px; }
+  table.people td:first-child, table.people th:first-child { position: sticky; left: 0; background: var(--surface); white-space: nowrap; }
   .trip-row { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
 </style>
 </head>
@@ -313,6 +364,56 @@ function noteHtml(text) {
   }).join('');
 }
 
+// ---- Car plan: one entry per vehicle or train. Names exactly as on the guest list. ----
+// `who` are the people in it (drivers first), `maybe` people who might be, `extra` text for non-guests.
+// Each guest's "Getting there" / "Going back" cell is worked out from this list.
+const TRIPS = {
+  there: { day: 'Friday 11: getting there', date: '2026-12-11', list: [
+    { car: '🚐 My van (9 seats)', when: 'BCN airport ~10:00', extra: 'Me', who: ['Charlie', 'Fiona', 'Piero', 'Fede'],
+      note: 'Setup & shopping crew: we shop in Girona.' },
+    { car: "🚗 Carlos's car", when: 'Barcelona Sants ~19:00', who: ['Carlos', 'Laura', 'Fabio', 'Tun', 'Sam'],
+      note: "Everyone meets at Sants. Laura: bus 46 from the airport to Plaça d'Espanya (~35 min), then ~15 min walk or 2 stops on L3. Fabio lands at Sants 18:54. Tun & Sam come after work. At the house ~20:30. The car is full, so pack light!" },
+    { car: '🚗 GVA car 1', when: 'BCN airport ~21:45', who: ['Alex', 'Julia', 'Irene', 'Damien', 'Idil'],
+      note: 'Damien comes over from Sants (lands 20:42, ~20 min to the airport). 5 people: book a car with a decent boot.' },
+    { car: '🚗 GVA car 2', when: 'BCN airport ~23:15', who: ['Joel', 'Miriam', 'Cristóbal'],
+      note: "Waits for Cristóbal (lands 22:55). Who rides in which car is the GVA team's call." },
+  ] },
+  back: { day: 'Sunday 13: going back', date: '2026-12-13', list: [
+    { car: '🚆 Regional Girona → Sants', when: 'House ~09:15 or ~09:55', who: ['Piero'],
+      note: 'Your pick, for your 13:40: 09:39 → 11:10 (€8.95, airport ~11:45, safe) or 10:19 → 11:40 (€12, airport ~12:10: fine with a cabin bag and online check-in, no margin if the train is late). We drop you at Girona station. Or see the car option below.' },
+    { car: '🚆 Avant 11:48 Girona → Sants 12:29', when: 'House ~11:20', who: ['Fede', 'Fabio'],
+      note: '€17.40, book soon (the 11:53 is already full). Fede: airport ~13:05 for 14:30. Fabio: your 14:14 leaves from Sants. We drop you at Girona station.' },
+    { car: '💡 Option: rent a car', when: 'House ~10:30', who: [], maybe: ['Piero', 'Fede', 'Fabio'],
+      note: "Instead of the trains: Fede or Piero rents a car at BCN on Friday and drives all three back. Sants for Fabio, then the airport, ~1h25. Your call!" },
+    { car: '🚗 GVA car 1', when: 'House ~14:00', who: ['Joel', 'Miriam', 'Irene', 'Damien'],
+      note: "Sants first for Damien's 15:47 (~1h15 drive), then BCN airport ~15:45: return the car, flight 18:15." },
+    { car: '🚗 GVA car 2', when: 'House ~14:30', who: ['Alex', 'Julia', 'Idil', 'Cristóbal'],
+      note: 'BCN airport ~16:00, return the car, then flights from 18:10 (Idil) to 18:40 (Cristóbal).' },
+    { car: "🚗 Carlos's car", when: 'House 14:00–15:00', who: ['Carlos'],
+      note: 'Straight to Madrid, whenever you like.' },
+    { car: '🚐 My van', when: 'House 14:00–15:00', extra: 'Me', who: ['Charlie', 'Fiona', 'Tun', 'Sam', 'Laura'],
+      note: "BCN airport (Charlie 18:40), then into Barcelona. Staying till Monday? You're in here, Sunday night is up to you." },
+  ] },
+};
+// Text for one guest's cell: their vehicle and when, or the options if not decided yet.
+function tripFor(dir, name) {
+  const list = TRIPS[dir].list;
+  const t = list.find(t => t.who.includes(name));
+  if (t) return `${t.car} · ${t.when}`;
+  const opts = list.filter(t => t.maybe?.includes(name));
+  return opts.length ? `TBC: ${opts.map(t => `${t.car} (${t.when})`).join(' or ')}` : '';
+}
+// -------------------------------------------------------------------------------
+
+// The booked house: the House tab shows it instead of the vote. Set to '' to bring the vote back.
+const BOOKED_HOUSE = 'The Country Estate near Girona';
+const BOOKED_WHEN = 'Fri 11 – Sun 13 Dec';
+// Food answers are stored as "Vegan, Gluten-free · nut allergy": ticked options, then free text.
+const DIETS = ['Vegetarian', 'Vegan', 'Gluten-free', 'Lactose-free'];
+const dietOf = v => { const [opts, ...rest] = String(v || '').split(' · '); const ticked = opts.split(', ').filter(o => DIETS.includes(o)); return { ticked, other: ticked.length ? rest.join(' · ') : String(v || '') }; };
+const TABS = { cars: '🚗 Cars', house: '🏡 House', me: '✍️ My info', everyone: '👥 Everyone' };
+const tabFromHash = () => { const h = location.hash.slice(1); return h === 'travel' ? 'cars' : h; };
+
 // =============================== Guest view ===============================
 
 const guest = {
@@ -325,6 +426,7 @@ const guest = {
   typingFeedback: false,
   feedbackOpen: false,
   busy: false,
+  tab: tabFromHash(),
 
   async load(force = false) {
     try {
@@ -352,83 +454,30 @@ const guest = {
     const s = guest.state;
     document.title = strikeText(s.title);
     const me = s.guests.find(g => g.id === guest.id);
-    const votedCount = s.guests.filter(g => g.voted).length;
-
-    let status = '';
-    if (!s.voting_open) status = 'Voting is closed.';
-    else if (!me) status = 'Pick your name to vote.';
-    else if (guest.myVote) status = 'Your vote is in. You can change it any time while voting is open.';
-    else if (me.voted) status = "You've already voted from another device. Vote here to change it.";
-    else status = "You haven't voted yet.";
+    const tabs = guest.travel ? Object.keys(TABS) : ['house'];
+    if (!tabs.includes(guest.tab)) guest.tab = tabs[0];
+    const pane = (id, html) => tabs.includes(id) ? `<div class="stack" data-pane="${id}" role="tabpanel" ${guest.tab === id ? '' : 'hidden'}>${html}</div>` : '';
 
     app.innerHTML = `
       <header class="hero">
         <h1>${strikeHtml(s.title)}</h1>
         ${s.subtitle ? `<p>${esc(s.subtitle)}</p>` : ''}
       </header>
-      <main class="stack">
-        ${s.message ? `<section class="panel note">
-          ${s.message_title ? `<h2>${esc(s.message_title)}</h2>` : ''}
-          ${noteHtml(s.message)}
-        </section>` : ''}
-
-        <form class="panel compact" id="feedback-form">
-          <details ${guest.feedbackOpen ? 'open' : ''}>
-            <summary>💬 Anything you'd rather tell me anonymously?</summary>
-            <p class="muted">Optional. Your name isn't saved with it, and only I can read it.</p>
-            <textarea name="body" rows="2" maxlength="2000" style="height:64px" placeholder="Worries, budget, ideas, anything…"></textarea>
-            <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn accent">Send anonymously</button></div>
-          </details>
-        </form>
-
-        <section class="panel">
-          <div class="row spread">
-            <label class="field" style="flex:1 1 220px">Who are you?
-              <select id="who">
-                <option value="">Select your name…</option>
-                ${s.guests.map(g => `<option value="${g.id}" ${g.id === guest.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}
-              </select>
-            </label>
-            <p class="muted" style="flex:2 1 260px;margin:18px 0 0">${esc(status)} Votes are anonymous and results stay hidden, so nobody is swayed.</p>
-          </div>
-        </section>
-
-        <section class="panel">
-          <div style="margin-bottom:10px"><strong>${votedCount} of ${s.guest_count} have voted</strong></div>
-          <div class="progress" style="margin-bottom:12px"><div style="width:${s.guest_count ? votedCount / s.guest_count * 100 : 0}%"></div></div>
-          <div class="chips">${s.guests.map(g => `<span class="chip ${g.voted ? 'done' : ''}">${g.voted ? '✓ ' : ''}${esc(g.name)}</span>`).join('')}</div>
-        </section>
-
-        ${s.houses_note ? `<section class="panel info"><p>${esc(s.houses_note)}</p></section>` : ''}
-
-        ${s.houses.length ? `<section class="grid">${s.houses.map(h => {
-          const mine = guest.myVote === h.id;
-          return `
-            <article class="card ${mine ? 'mine' : ''}">
-              <div class="gallery-wrap">
-                ${galleryHtml(h.images, h.name)}
-              </div>
-              <div class="card-body">
-                <div>
-                  <h3>${esc(h.name)}</h3>
-                  <div class="muted">${[h.location && '📍 ' + esc(h.location), h.capacity && `Sleeps ${h.capacity}`].filter(Boolean).join(' · ')}</div>
-                </div>
-                ${h.description ? `<p class="desc">${esc(h.description)}</p>` : ''}
-                ${h.highlights.length ? `<div class="chips">${h.highlights.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
-                <div class="card-foot">
-                  <div class="price">
-                    <div><small>Your share</small><span class="muted">${esc(s.price_note)}</span></div>
-                    <span class="amount">${money(h.price_pp)}</span>
-                  </div>
-                  <button class="btn block ${mine ? 'good' : 'accent'}" data-vote="${h.id}" ${s.voting_open ? '' : 'disabled'}>
-                    ${mine ? '✓ Your vote (tap to remove)' : 'Vote for this house'}
-                  </button>
-                </div>
-              </div>
-            </article>`;
-        }).join('')}</section>` : `<div class="panel center muted">No houses yet. Check back soon!</div>`}
-
-        ${guest.travel ? guest.travelHtml(me) : ''}
+      ${tabs.length > 1 ? `<nav class="tabs"><div class="tabs-inner" role="tablist">${tabs.map(id =>
+        `<a href="#${id}" role="tab" data-tab="${id}" aria-selected="${guest.tab === id}">${TABS[id]}</a>`).join('')}</div></nav>` : ''}
+      <main>
+        <div class="row who-bar">
+          <label for="who" style="font-weight:700">${me ? 'You are' : 'Who are you?'}</label>
+          <select id="who">
+            <option value="">Select your name…</option>
+            ${s.guests.map(g => `<option value="${g.id}" ${g.id === guest.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}
+          </select>
+          ${me ? '' : '<span class="muted">Pick your name to see your own trip and add your plans.</span>'}
+        </div>
+        ${pane('cars', guest.travel ? guest.carsHtml(me) : '')}
+        ${pane('house', guest.houseHtml(me) + (tabs.includes('me') ? '' : guest.feedbackHtml()))}
+        ${pane('me', guest.travel ? guest.formHtml(me) + guest.feedbackHtml() : '')}
+        ${pane('everyone', guest.travel ? guest.everyoneHtml() : '')}
       </main>`;
 
     document.getElementById('who').addEventListener('change', e => {
@@ -442,11 +491,105 @@ const guest = {
     ff.querySelector('details').addEventListener('toggle', e => { guest.feedbackOpen = e.target.open; });
     ff.addEventListener('input', () => { guest.typingFeedback = ff.body.value.trim() !== ''; });
     ff.addEventListener('submit', guest.sendFeedback);
+    document.getElementById('travel-table')?.addEventListener('click', e => {
+      const b = e.target.closest('[data-sort]');
+      if (!b) return;
+      const s = guest.travelSort;
+      guest.travelSort = { key: b.dataset.sort, dir: s.key === b.dataset.sort ? -s.dir : 1 };
+      store.set('lv_tsort', JSON.stringify(guest.travelSort));
+      e.currentTarget.innerHTML = guest.travelTableHtml();
+    });
     const tf = document.getElementById('travel-form');
     if (tf) {
       tf.addEventListener('input', () => { guest.editingTravel = true; });
       tf.addEventListener('submit', guest.saveTravel);
     }
+  },
+
+  // Switching tabs only shows and hides panes, so a half-filled form survives it.
+  showTab(id) {
+    if (!document.querySelector(`[data-pane="${id}"]`)) return;
+    guest.tab = id;
+    document.querySelectorAll('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== id; });
+    document.querySelectorAll('[data-tab]').forEach(a => a.setAttribute('aria-selected', a.dataset.tab === id));
+    const nav = document.querySelector('.tabs');
+    if (nav && window.scrollY > nav.offsetTop) window.scrollTo({ top: nav.offsetTop });
+  },
+
+  feedbackHtml() {
+    return `
+      <form class="panel compact" id="feedback-form">
+        <details ${guest.feedbackOpen ? 'open' : ''}>
+          <summary>💬 Anything you'd rather tell me anonymously?</summary>
+          <p class="muted">Optional. Your name isn't saved with it, and only I can read it.</p>
+          <textarea name="body" rows="2" maxlength="2000" style="height:64px" placeholder="Worries, budget, ideas, anything…"></textarea>
+          <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn accent">Send anonymously</button></div>
+        </details>
+      </form>`;
+  },
+
+  houseCardHtml(h, { vote = false, booked = false } = {}) {
+    const s = guest.state;
+    const mine = vote && guest.myVote === h.id;
+    return `
+      <article class="card ${mine ? 'mine' : ''} ${booked ? 'booked' : ''}">
+        <div class="gallery-wrap">${galleryHtml(h.images, h.name)}</div>
+        <div class="card-body">
+          ${booked ? `<span class="badge">✓ Booked · ${esc(BOOKED_WHEN)}</span>` : ''}
+          <div>
+            <h3>${esc(h.name)}</h3>
+            <div class="muted">${[h.location && '📍 ' + esc(h.location), h.capacity && `Sleeps ${h.capacity}`].filter(Boolean).join(' · ')}</div>
+          </div>
+          ${h.description ? `<p class="desc">${esc(h.description)}</p>` : ''}
+          ${h.highlights.length ? `<div class="chips">${h.highlights.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
+          <div class="card-foot">
+            <div class="price">
+              <div><small>Your share</small><span class="muted">${esc(s.price_note)}</span></div>
+              <span class="amount">${money(h.price_pp)}</span>
+            </div>
+            ${vote ? `<button class="btn block ${mine ? 'good' : 'accent'}" data-vote="${h.id}" ${s.voting_open ? '' : 'disabled'}>
+              ${mine ? '✓ Your vote (tap to remove)' : 'Vote for this house'}
+            </button>` : ''}
+          </div>
+        </div>
+      </article>`;
+  },
+
+  houseHtml(me) {
+    const s = guest.state;
+    const note = s.message ? (open => `
+      <details class="panel note" ${open ? 'open' : ''}>
+        <summary>${esc(s.message_title || '💌 A note from me')}</summary>
+        ${noteHtml(s.message)}
+      </details>`) : () => '';
+    const booked = BOOKED_HOUSE && s.houses.find(h => h.name === BOOKED_HOUSE);
+    if (booked) {
+      const others = s.houses.filter(h => h !== booked);
+      return `
+        ${guest.houseCardHtml(booked, { booked: true })}
+        ${note(false)}
+        ${others.length ? `<details class="panel">
+          <summary>The other houses we looked at (${others.length})</summary>
+          <div class="grid">${others.map(h => guest.houseCardHtml(h)).join('')}</div>
+        </details>` : ''}`;
+    }
+    const votedCount = s.guests.filter(g => g.voted).length;
+    const status = !s.voting_open ? 'Voting is closed.'
+      : !me ? 'Pick your name to vote.'
+      : guest.myVote ? 'Your vote is in. You can change it any time while voting is open.'
+      : me.voted ? "You've already voted from another device. Vote here to change it."
+      : "You haven't voted yet.";
+    return `
+      ${note(true)}
+      <section class="panel">
+        <div style="margin-bottom:6px"><strong>${votedCount} of ${s.guest_count} have voted</strong></div>
+        <p class="muted" style="margin:0 0 10px">${esc(status)} Votes are anonymous and results stay hidden, so nobody is swayed.</p>
+        <div class="progress" style="margin-bottom:12px"><div style="width:${s.guest_count ? votedCount / s.guest_count * 100 : 0}%"></div></div>
+        <div class="chips">${s.guests.map(g => `<span class="chip ${g.voted ? 'done' : ''}">${g.voted ? '✓ ' : ''}${esc(g.name)}</span>`).join('')}</div>
+      </section>
+      ${s.houses_note ? `<section class="panel info"><p>${esc(s.houses_note)}</p></section>` : ''}
+      ${s.houses.length ? `<section class="grid">${s.houses.map(h => guest.houseCardHtml(h, { vote: true })).join('')}</section>`
+        : `<div class="panel center muted">No houses yet. Check back soon!</div>`}`;
   },
 
   async sendFeedback(e) {
@@ -463,67 +606,148 @@ const guest = {
     btn.disabled = false;
   },
 
-  travelHtml(me) {
-    const rows = guest.travel;
-    const mine = rows.find(r => r.guest_id === guest.id) || {};
-    const when = v => v ? new Date(v).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
+  // 🚗 Cars tab: your own trip first, then every vehicle as a card.
+  carsHtml(me) {
+    const names = new Set(guest.state.guests.map(g => g.name));
+    const byName = Object.fromEntries(guest.travel.map(r => [r.name, r]));
+    const split = car => { const m = /^(\S+)\s+(.*)$/u.exec(car); return m ? [m[1], m[2]] : ['', car]; };
+    // The person's own arrival (Fri) or departure (Sun) time, if it's on that day.
+    const timeOf = (dir, n) => {
+      const v = byName[n]?.[dir === 'there' ? 'arrival_at' : 'departure_at'];
+      return v && v.slice(0, 10) === TRIPS[dir].date ? v.slice(11, 16) : '';
+    };
+    const chip = (dir, n, cls = '') => { const t = timeOf(dir, n); return `<span class="chip ${cls} ${me && n === me.name ? 'me' : ''}">${esc(n)}${t ? ` <span class="t">${t}</span>` : ''}</span>`; };
+
+    const mine = me && Object.entries(TRIPS).map(([dir, { day, list }]) => {
+      const t = list.find(t => t.who.includes(me.name));
+      const opts = list.filter(t => t.maybe?.includes(me.name));
+      const body = t
+        ? `<strong>${esc(t.car)}</strong> · ${esc(t.when)}<div class="muted">With ${[...(t.extra ? [t.extra.toLowerCase()] : []), ...t.who.filter(n => n !== me.name && names.has(n))].map(esc).join(', ') || 'just you'}${t.note ? `. ${esc(t.note)}` : ''}</div>`
+        : opts.length ? `<strong>Not decided yet:</strong> ${opts.map(o => `${esc(o.car)} (${esc(o.when)})`).join(' or ')}`
+        : `<span class="muted">Not planned yet. Tell me how you're getting here.</span>`;
+      return `<div class="leg"><b>${esc(day.split(':')[0])}</b><div>${body}</div></div>`;
+    }).join('');
+
+    return `
+      ${me ? `<section class="panel mytrip"><h2 style="margin:0">Your trip, ${esc(me.name)}</h2>${mine}</section>` : ''}
+      <p class="muted" style="margin-bottom:0">Times next to names are when each person lands or leaves.${Object.values(TRIPS).some(d => d.list.some(t => t.maybe?.some(n => names.has(n)))) ? ' Dashed names are maybes.' : ''} Something wrong, or did your flight change? Update it in <a href="#me">My info</a> and tell me.</p>
+      ${Object.entries(TRIPS).map(([dir, { day, list }]) => `
+        <section>
+          <h2 class="day-h">${esc(day)}</h2>
+          <div class="trip-grid">${list.map(t => {
+            const [icon, label] = split(t.car);
+            const isMine = me && t.who.includes(me.name);
+            const maybe = (t.maybe || []).filter(n => names.has(n));
+            return `
+              <article class="trip ${isMine ? 'mine' : ''}">
+                <div class="trip-head"><span class="trip-icon">${esc(icon)}</span>
+                  <div><strong>${esc(label)}</strong><div class="trip-when">${esc(t.when)}</div></div></div>
+                <div class="chips">
+                  ${t.extra ? `<span class="chip">${esc(t.extra)}</span>` : ''}
+                  ${t.who.filter(n => names.has(n)).map(n => chip(dir, n)).join('')}
+                  ${maybe.map(n => chip(dir, n, 'maybe')).join('')}
+                </div>
+                ${t.note ? `<p class="muted">${esc(t.note)}</p>` : ''}
+              </article>`;
+          }).join('')}</div>
+        </section>`).join('')}`;
+  },
+
+  // ✍️ My info tab: the travel and food form.
+  formHtml(me) {
+    if (!me) return `<section class="panel"><h2>Your travel & food</h2><p class="muted" style="margin:0">Pick your name at the top to add your plans.</p></section>`;
+    const mine = guest.travel.find(r => r.guest_id === guest.id) || {};
     const local = v => v ? String(v).slice(0, 16) : '';
     // Stored as "Place · flight/train", split back apart for editing.
     const PLACES = ['Barcelona airport (BCN)', 'Barcelona Sants (train)', 'Already in Barcelona', 'Other'];
     const split = v => { const [p, ...rest] = String(v || '').split(' · '); return { place: p, detail: rest.join(' · ') }; };
     const arr = split(mine.arrival_place), dep = split(mine.departure_place);
-    // Stored as "Vegan, Gluten-free · nut allergy": ticked options, then free text.
-    const DIETS = ['Vegetarian', 'Vegan', 'Gluten-free', 'Lactose-free'];
-    const dietOf = v => { const [opts, ...rest] = String(v || '').split(' · '); const ticked = opts.split(', ').filter(o => DIETS.includes(o)); return { ticked, other: ticked.length ? rest.join(' · ') : String(v || '') }; };
     const myDiet = dietOf(mine.diet);
+    const placeSelect = (name, cur) => `<select name="${name}">${PLACES.map(p => `<option ${p === (cur || PLACES[0]) ? 'selected' : ''}>${p}</option>`).join('')}</select>`;
+    return `
+      <section class="panel">
+        <h2>Your travel & food</h2>
+        <p class="muted" style="margin-top:0">This is <strong>not anonymous</strong>: everyone can see it in the Everyone tab. Fields marked <b class="req">*</b> are required. The important bit is <b>when</b> you arrive and leave.</p>
+        <form id="travel-form" class="form-grid">
+          <div class="wide trip-row">
+            <label class="field"><span>Arrival date & time <b class="req">*</b></span><input type="datetime-local" name="arrival_at" value="${local(mine.arrival_at)}" required></label>
+            <label class="field"><span>Arriving at</span>${placeSelect('arrival_place', arr.place)}</label>
+            <label class="field"><span>Flight / train no. (optional)</span><input name="arrival_detail" maxlength="100" value="${esc(arr.detail)}" placeholder="e.g. VY1234, T1"></label>
+          </div>
+          <div class="wide trip-row">
+            <label class="field"><span>Departure date & time <b class="req">*</b></span><input type="datetime-local" name="departure_at" value="${local(mine.departure_at)}" required></label>
+            <label class="field"><span>Leaving from</span>${placeSelect('departure_place', dep.place)}</label>
+            <label class="field"><span>Flight / train no. (optional)</span><input name="departure_detail" maxlength="100" value="${esc(dep.detail)}" placeholder="e.g. VY1235, T1"></label>
+          </div>
+          <div class="field wide"><span>🥗 Food: anything I should know for the shopping? (optional)</span>
+            <div class="row" style="gap:6px 16px">${DIETS.map(d => `<label class="row" style="gap:6px;font-weight:600;color:var(--text)"><input type="checkbox" name="diet_opt" value="${d}" style="width:auto" ${myDiet.ticked.includes(d) ? 'checked' : ''}> ${d}</label>`).join('')}</div>
+            <input name="diet_other" maxlength="200" value="${esc(myDiet.other)}" placeholder="Allergies or anything else, e.g. nuts, shellfish, no pork">
+          </div>
+          <label class="field wide">Notes (optional) <input name="notes" maxlength="500" value="${esc(mine.notes)}" placeholder="e.g. travelling with Laura, big suitcase"></label>
+          <label class="wide" style="display:flex;gap:8px;align-items:flex-start;font-weight:600"><input type="checkbox" name="can_drive" style="width:auto;margin-top:4px" ${mine.can_drive ? 'checked' : ''}> <span>🚗 I can drive one of the rental cars (licence + credit card)</span></label>
+          <div class="wide"><button class="btn accent">Save my travel plans</button></div>
+        </form>
+      </section>`;
+  },
+
+  // 👥 Everyone tab: the food summary and the sortable per-person table.
+  everyoneHtml() {
+    const rows = guest.travel;
     const dietCounts = DIETS.map(d => [d, rows.filter(r => dietOf(r.diet).ticked.includes(d)).length]).filter(([, n]) => n);
     const allergies = rows.map(r => [r.name, dietOf(r.diet).other]).filter(([, o]) => o);
-    const placeSelect = (name, cur) => `<select name="${name}">${PLACES.map(p => `<option ${p === (cur || PLACES[0]) ? 'selected' : ''}>${p}</option>`).join('')}</select>`;
     const drivers = rows.filter(r => r.can_drive).length;
     const missing = guest.state.guests.filter(g => !rows.some(r => r.guest_id === g.id));
     return `
-      <section class="panel" id="travel">
-        <h2>✈️ Travel, cars & food</h2>
-        <p class="muted" style="margin-top:0">We'll rent a few cars at Barcelona airport (cheap, about €10 each split between 4) and drive up together. Add your arrival and departure so we can group people into cars, plus anything I should know for the food shopping. This part is <strong>not anonymous</strong>: everyone can see it.</p>
-        ${me ? `
-          <form id="travel-form" class="form-grid" style="margin-bottom:16px">
-            <p class="wide muted" style="margin:0">Fields marked <b class="req">*</b> are required. The important bit is <b>when</b> you arrive and leave.</p>
-            <div class="wide trip-row">
-              <label class="field"><span>Arrival date & time <b class="req">*</b></span><input type="datetime-local" name="arrival_at" value="${local(mine.arrival_at)}" required></label>
-              <label class="field"><span>Arriving at</span>${placeSelect('arrival_place', arr.place)}</label>
-              <label class="field"><span>Flight / train no. (optional)</span><input name="arrival_detail" maxlength="100" value="${esc(arr.detail)}" placeholder="e.g. VY1234, T1"></label>
-            </div>
-            <div class="wide trip-row">
-              <label class="field"><span>Departure date & time <b class="req">*</b></span><input type="datetime-local" name="departure_at" value="${local(mine.departure_at)}" required></label>
-              <label class="field"><span>Leaving from</span>${placeSelect('departure_place', dep.place)}</label>
-              <label class="field"><span>Flight / train no. (optional)</span><input name="departure_detail" maxlength="100" value="${esc(dep.detail)}" placeholder="e.g. VY1235, T1"></label>
-            </div>
-            <div class="field wide"><span>🥗 Food: anything I should know for the shopping? (optional)</span>
-              <div class="row" style="gap:6px 16px">${DIETS.map(d => `<label class="row" style="gap:6px;font-weight:600;color:var(--text)"><input type="checkbox" name="diet_opt" value="${d}" style="width:auto" ${myDiet.ticked.includes(d) ? 'checked' : ''}> ${d}</label>`).join('')}</div>
-              <input name="diet_other" maxlength="200" value="${esc(myDiet.other)}" placeholder="Allergies or anything else, e.g. nuts, shellfish, no pork">
-            </div>
-            <label class="field wide">Notes (optional) <input name="notes" maxlength="500" value="${esc(mine.notes)}" placeholder="e.g. travelling with Laura, big suitcase"></label>
-            <label class="row wide" style="gap:8px;font-weight:600"><input type="checkbox" name="can_drive" style="width:auto" ${mine.can_drive ? 'checked' : ''}> 🚗 I can drive one of the rental cars (licence + credit card)</label>
-            <div class="wide"><button class="btn accent">Save my travel plans</button></div>
-          </form>` : `<p class="muted">Pick your name above to add your travel plans.</p>`}
-        <p style="margin:0 0 8px"><strong>🚗 ${drivers} driver${drivers === 1 ? '' : 's'}</strong> · ${rows.length} of ${guest.state.guest_count} have added their plans</p>
-        ${dietCounts.length || allergies.length ? `<p style="margin:0 0 8px">🥗 ${[...dietCounts.map(([d, n]) => `${n} ${d.toLowerCase()}`), ...allergies.map(([n, o]) => `${esc(n)}: ${esc(o)}`)].join(' · ')}</p>` : ''}
-        ${rows.length ? `
-          <div style="overflow-x:auto">
-            <table class="results">
-              <thead><tr><th>Who</th><th>Arrives</th><th>Leaves</th><th>Drives</th><th>Food</th><th>Notes</th></tr></thead>
-              <tbody>${rows.map(r => `<tr>
-                <td>${esc(r.name)}</td>
-                <td>${when(r.arrival_at)}<div class="muted">${esc(r.arrival_place)}</div></td>
-                <td>${when(r.departure_at)}<div class="muted">${esc(r.departure_place)}</div></td>
-                <td>${r.can_drive ? '🚗' : ''}</td>
-                <td class="muted">${esc(r.diet)}</td>
-                <td class="muted">${esc(r.notes)}</td></tr>`).join('')}</tbody>
-            </table>
-          </div>` : ''}
+      ${dietCounts.length || allergies.length ? `<section class="panel">
+        <h2>🥗 Food</h2>
+        ${dietCounts.length ? `<div class="chips" style="margin-bottom:10px">${dietCounts.map(([d, n]) => `<span class="chip">${n} ${esc(d.toLowerCase())}</span>`).join('')}</div>` : ''}
+        ${allergies.length ? `<ul style="margin:0;padding-left:20px">${allergies.map(([n, o]) => `<li><strong>${esc(n)}:</strong> ${esc(o)}</li>`).join('')}</ul>` : ''}
+      </section>` : ''}
+      <section class="panel">
+        <h2>Everyone's plans</h2>
+        <p class="muted" style="margin-top:0">${rows.length} of ${guest.state.guest_count} have added their plans · 🚗 ${drivers} can drive a rental · Tap a column to sort.</p>
+        ${rows.length ? `<div style="overflow-x:auto" id="travel-table">${guest.travelTableHtml()}</div>` : ''}
         ${missing.length ? `<p class="muted" style="margin-bottom:0">Still missing: ${missing.map(g => esc(g.name)).join(', ')}</p>` : ''}
       </section>`;
   },
+
+  // Click a header to sort by it; click again to reverse. Kept across reloads.
+  travelSort: (() => { try { return JSON.parse(store.get('lv_tsort')) || { key: 'arrival', dir: 1 }; } catch { return { key: 'arrival', dir: 1 }; } })(),
+
+  travelTableHtml() {
+    // Short cells so the table still reads on a phone: "Fri 07:30", "BCN · EJU1297", "GVA car 1".
+    const when = v => v ? new Date(v).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
+    const SHORT = { 'Barcelona airport (BCN)': 'BCN', 'Barcelona Sants (train)': 'Sants', 'Already in Barcelona': 'In Barcelona' };
+    const place = v => String(v || '').split(' · ').map((x, i) => i ? x : (SHORT[x] || x)).join(' · ');
+    const car = (dir, n) => {
+      const t = TRIPS[dir].list.find(t => t.who.includes(n));
+      return t ? t.car.replace(/\s*\(.*?\)\s*$/, '') : TRIPS[dir].list.some(t => t.maybe?.includes(n)) ? 'TBC' : '–';
+    };
+    const keys = {
+      name: r => r.name.toLocaleLowerCase(),
+      arrival: r => r.arrival_at || '9',
+      departure: r => r.departure_at || '9',
+      there: r => car('there', r.name),
+      back: r => car('back', r.name),
+    };
+    const { key, dir } = keys[guest.travelSort.key] ? guest.travelSort : { key: 'arrival', dir: 1 };
+    // Ties fall back to arrival time, so people in the same car still read in order.
+    const rows = [...guest.travel].sort((a, b) =>
+      dir * keys[key](a).localeCompare(keys[key](b)) || keys.arrival(a).localeCompare(keys.arrival(b)));
+    const th = (k, label) => `<th><button class="sort ${key === k ? 'on' : ''}" data-sort="${k}">${label}${key === k ? (dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`;
+    return `
+      <table class="results people">
+        <thead><tr>${th('name', 'Who')}${th('arrival', 'Arrives')}${th('there', 'Fri')}${th('departure', 'Leaves')}${th('back', 'Sun')}<th>Notes</th></tr></thead>
+        <tbody>${rows.map(r => `<tr>
+          <td><strong>${esc(r.name)}</strong>${r.can_drive ? ' <span title="Can drive a rental">🚗</span>' : ''}</td>
+          <td class="nw">${when(r.arrival_at)}<div class="muted">${esc(place(r.arrival_place))}</div></td>
+          <td class="nw">${esc(car('there', r.name))}</td>
+          <td class="nw">${when(r.departure_at)}<div class="muted">${esc(place(r.departure_place))}</div></td>
+          <td class="nw">${esc(car('back', r.name))}</td>
+          <td class="muted notes">${esc(r.notes)}</td></tr>`).join('')}</tbody>
+      </table>`;
+  },
+
 
   async saveTravel(e) {
     e.preventDefault();
@@ -573,6 +797,7 @@ const guest = {
     guest.load(true);
     setInterval(() => { if (!document.hidden) guest.load(); }, 15000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) guest.load(); });
+    window.addEventListener('hashchange', () => guest.showTab(tabFromHash()));
   },
 };
 
